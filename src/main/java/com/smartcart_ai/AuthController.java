@@ -12,6 +12,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import com.smartcart_ai.dto.ChangePasswordRequest;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import com.smartcart_ai.dto.UpdateProfileRequest;
 
 @RestController
 @RequestMapping("/api/auth")
@@ -44,5 +45,14 @@ public class AuthController {
         authService.changePassword(user, request);
         return ResponseEntity.noContent().build();
     }
+
+    @PutMapping("/profile")
+public ResponseEntity<AuthResponse> updateProfile(
+        @AuthenticationPrincipal User user,
+        @Valid @RequestBody UpdateProfileRequest request) {
+
+    AuthResponse response = authService.updateProfile(user, request);
+    return ResponseEntity.ok(response);
+}
 
 }

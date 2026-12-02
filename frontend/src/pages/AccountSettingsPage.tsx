@@ -4,7 +4,17 @@ import { Link, Navigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 
 function AccountSettingsPage() {
-  const { user, isAuthenticated, changePassword } = useAuth();
+  const {
+    user,
+    isAuthenticated,
+    changePassword,
+    updateProfile,
+  } = useAuth();
+
+  const [fullName, setFullName] = useState(user?.fullName || "");
+  const [profileError, setProfileError] = useState("");
+  const [profileSuccess, setProfileSuccess] = useState("");
+  const [profileLoading, setProfileLoading] = useState(false);
 
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
@@ -16,6 +26,35 @@ function AccountSettingsPage() {
 
   if (!isAuthenticated) {
     return <Navigate to="/login" replace />;
+  }
+
+  async function handleProfileSubmit(
+    event: React.FormEvent<HTMLFormElement>
+  ) {
+    event.preventDefault();
+
+    setProfileError("");
+    setProfileSuccess("");
+
+    if (fullName.trim().length < 2) {
+      setProfileError("Full name must be at least 2 characters long.");
+      return;
+    }
+
+    setProfileLoading(true);
+
+    try {
+      await updateProfile(fullName.trim());
+      setProfileSuccess("Your profile has been updated successfully.");
+    } catch (err) {
+      setProfileError(
+        err instanceof Error
+          ? err.message
+          : "Failed to update profile. Please try again."
+      );
+    } finally {
+      setProfileLoading(false);
+    }
   }
 
   async function handleSubmit(
@@ -71,9 +110,36 @@ function AccountSettingsPage() {
         </p>
 
         <div className="account-info">
-          <p><strong>Full Name:</strong> {user?.fullName}</p>
           <p><strong>Email:</strong> {user?.email}</p>
         </div>
+
+        <h2>Profile Information</h2>
+
+        <form onSubmit={handleProfileSubmit}>
+          <label htmlFor="fullName">Full Name</label>
+          <input
+            id="fullName"
+            type="text"
+            placeholder="Enter your full name"
+            value={fullName}
+            onChange={(event) => setFullName(event.target.value)}
+            minLength={2}
+            maxLength={100}
+            required
+          />
+
+          {profileError && (
+            <p className="auth-error">{profileError}</p>
+          )}
+
+          {profileSuccess && (
+            <p className="auth-success">{profileSuccess}</p>
+          )}
+
+          <button type="submit" disabled={profileLoading}>
+            {profileLoading ? "Updating..." : "Update Profile"}
+          </button>
+        </form>
 
         <h2>Change Password</h2>
 

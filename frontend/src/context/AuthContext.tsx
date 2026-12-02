@@ -38,9 +38,10 @@ interface AuthContextType {
   ) => Promise<void>;
   logout: () => void;
   changePassword: (
-  currentPassword: string,
-  newPassword: string
-) => Promise<void>;
+    currentPassword: string,
+    newPassword: string
+  ) => Promise<void>;
+  updateProfile: (fullName: string) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(
@@ -137,34 +138,82 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const data: AuthResponse = await response.json();
     saveAuth(data);
   }
+
   async function changePassword(
-  currentPassword: string,
-  newPassword: string
-) {
-  if (!auth.token) {
-    throw new Error("You must be logged in to change your password.");
+    currentPassword: string,
+    newPassword: string
+  ) {
+    if (!auth.token) {
+      throw new Error("You must be logged in to change your password.");
+    }
+
+    const response = await fetch(`${API_URL}/change-password`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${auth.token}`,
+      },
+      body: JSON.stringify({
+        currentPassword,
+        newPassword,
+      }),
+    });
+
+    if (!response.ok) {
+      const errorData = await response.json().catch(() => null);
+
+      throw new Error(
+        errorData?.message || "Failed to change password."
+      );
+    }
   }
 
-  const response = await fetch(`${API_URL}/change-password`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${auth.token}`,
-    },
-    body: JSON.stringify({
-      currentPassword,
-      newPassword,
-    }),
-  });
+  async function updateProfile(fullName: string) {
+    if (!auth.token) {
+      throw new Error("You must be logged in to update your profile.");
+    }
 
-  if (!response.ok) {
-    const errorData = await response.json().catch(() => null);
+    const response = await fetch(`${API_URL}/profile`, {
+      method: "PUT",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${auth.token}`,
+      },
+      body: JSON.stringify({ fullName }),
+    });
 
-    throw new Error(
-      errorData?.message || "Failed to change password."
+    if (!response.ok) {
+      const errorData = await response.json().catch(() => null);
+
+      throw new Error(
+        errorData?.message || "Failed to update profile."
+      );
+    }
+
+    const data = await response.json();
+
+    const updatedUser = {
+      ...auth.user!,
+      fullName: data.fullName,
+    };
+
+    const stored = JSON.parse(
+      sessionStorage.getItem("smartcart_auth") || "{}"
     );
+
+    sessionStorage.setItem(
+      "smartcart_auth",
+      JSON.stringify({
+        ...stored,
+        fullName: data.fullName,
+      })
+    );
+
+    setAuth({
+      ...auth,
+      user: updatedUser,
+    });
   }
-}
 
   function logout() {
     sessionStorage.removeItem("smartcart_auth");
@@ -173,16 +222,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   return (
     <AuthContext.Provider
-  value={{
-    user: auth.user,
-    token: auth.token,
-    isAuthenticated: Boolean(auth.token && auth.user),
-    login,
-    register,
-    logout,
-    changePassword,
-  }}
->
+      value={{
+        user: auth.user,
+        token: auth.token,
+        isAuthenticated: Boolean(auth.token && auth.user),
+        login,
+        register,
+        logout,
+        changePassword,
+        updateProfile,
+      }}
+    >
       {children}
     </AuthContext.Provider>
   );
